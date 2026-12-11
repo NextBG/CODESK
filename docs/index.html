@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CODESK · AI 协作创客工作台 — 交互式 3D 观赏界面</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #0f172a; color: #f8fafc; font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    input[type="range"] { accent-color: #38bdf8; height: 4px; cursor: pointer; }
+    .glass { background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.22); }
+    .btn { transition: all .15s ease; }
+    .btn:hover { background: rgba(56, 189, 248, 0.22); border-color: rgba(56, 189, 248, 0.6); }
+    .btn-active { background: rgba(14, 165, 233, 0.35) !important; border-color: #38bdf8 !important; color: #fff !important; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 99px; }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden select-none">
+
+  <!-- Fullscreen WebGL Canvas -->
+  <canvas id="glCanvas"></canvas>
+
+  <!-- Top-Left Title & Camera Bar -->
+  <div class="glass fixed top-3 left-3 z-10 rounded-xl px-3.5 py-2.5 max-w-[540px] shadow-2xl">
+    <div class="flex items-center gap-2 flex-wrap">
+      <span class="text-sm font-bold tracking-tight text-white"><span class="text-sky-400">CO</span>DESK · AI 协作创客工作台</span>
+      <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/25 text-sky-300 border border-sky-400/40">2m×1m×75cm · 4080立柱</span>
+      <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/40">V8.8 1.02m QDD臂</span>
+    </div>
+    <p class="text-[11px] text-slate-300 mt-1">
+      左键拖动旋转 · 右键拖动平移 · 滚轮缩放 ｜ X齿条 · Y双丝杆 · Z四角梯形丝杆
+    </p>
+    <div class="flex flex-wrap gap-1.5 mt-2 text-[11px]">
+      <button onclick="setCam('iso')"   class="btn px-2.5 py-1 rounded-md border border-slate-600/70 bg-slate-800/70 text-slate-200">等轴测</button>
+      <button onclick="setCam('front')" class="btn px-2.5 py-1 rounded-md border border-slate-600/70 bg-slate-800/70 text-slate-200">正视图</button>
+      <button onclick="setCam('rear')"  class="btn px-2.5 py-1 rounded-md border border-slate-600/70 bg-slate-800/70 text-slate-200">后视图(斜撑/三分区)</button>
+      <button onclick="setCam('side')"  class="btn px-2.5 py-1 rounded-md border border-slate-600/70 bg-slate-800/70 text-slate-200">侧视图</button>
+      <button onclick="setCam('top')"   class="btn px-2.5 py-1 rounded-md border border-slate-600/70 bg-slate-800/70 text-slate-200">俯视图</button>
+      <button id="btnOrbit" onclick="toggleAutoOrbit()" class="btn px-2.5 py-1 rounded-md border border-slate-600/70 bg-slate-800/70 text-slate-200">自动环绕</button>
+    </div>
+  </div>
+
+  <!-- Right Control Panel -->
+  <div class="glass fixed top-3 right-3 bottom-3 z-10 w-[275px] rounded-xl p-3 flex flex-col gap-2.5 overflow-y-auto shadow-2xl">
+    <!-- Mode Presets -->
+    <div>
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">一键场景模式</div>
+      <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+        <button id="m-human" onclick="applyMode('human')" class="btn px-2 py-1.5 rounded-lg border border-slate-600/70 bg-slate-800/70 text-left">🧑‍💻 人在桌前<div class="text-[9px] text-slate-400">升顶+平折避让</div></button>
+        <button id="m-work"  onclick="applyMode('work')"  class="btn btn-active px-2 py-1.5 rounded-lg border border-slate-600/70 bg-slate-800/70 text-left">🤖 AI 桌面作业<div class="text-[9px] text-slate-300">对准 RM 机甲车</div></button>
+        <button id="m-p3c"   onclick="applyMode('p3c')"   class="btn px-2 py-1.5 rounded-lg border border-slate-600/70 bg-slate-800/70 text-left">🖨️ P3C 自动取件<div class="text-[9px] text-slate-400">左后方打印机</div></button>
+        <button id="m-sweep" onclick="applyMode('sweep')" class="btn px-2 py-1.5 rounded-lg border border-slate-600/70 bg-slate-800/70 text-left">🧹 清扫进桶<div class="text-[9px] text-slate-400">右后方垃圾桶</div></button>
+      </div>
+      <button id="btnDemo" onclick="toggleDemo()" class="btn mt-1.5 w-full py-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 text-sky-200 text-xs font-semibold">▶ 开启全自动演示循环</button>
+    </div>
+
+    <!-- XYZ Gantry Controls -->
+    <div class="border-t border-slate-700/70 pt-2 space-y-1.5">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">三轴龙门运动</div>
+      <div class="text-[11px]">
+        <div class="flex justify-between"><span>X 轴左右 (齿轮齿条)</span><span id="val-gx" class="text-sky-300 font-mono">-220 mm</span></div>
+        <input id="sl-gx" type="range" min="-720" max="720" value="-220" class="w-full" oninput="onSlider('gx', this.value)" />
+      </div>
+      <div class="text-[11px]">
+        <div class="flex justify-between"><span>Y 轴前后 (双滚珠丝杆)</span><span id="val-gy" class="text-sky-300 font-mono">580 mm</span></div>
+        <input id="sl-gy" type="range" min="160" max="880" value="580" class="w-full" oninput="onSlider('gy', this.value)" />
+      </div>
+      <div class="text-[11px]">
+        <div class="flex justify-between"><span>Z 轴升降 (四角梯形丝杆)</span><span id="val-gz" class="text-sky-300 font-mono">1560 mm</span></div>
+        <input id="sl-gz" type="range" min="1320" max="1740" value="1560" class="w-full" oninput="onSlider('gz', this.value)" />
+      </div>
+    </div>
+
+    <!-- V8.8 Arm Joint Controls -->
+    <div class="border-t border-slate-700/70 pt-2 space-y-1.5">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">倒置 V8.8 机械臂姿态</div>
+      <div class="text-[11px]">
+        <div class="flex justify-between"><span>J1 旋转 Yaw</span><span id="val-j1" class="text-emerald-300 font-mono">0°</span></div>
+        <input id="sl-j1" type="range" min="-180" max="180" value="0" class="w-full" oninput="onSlider('j1', this.value)" />
+      </div>
+      <div class="text-[11px]">
+        <div class="flex justify-between"><span>J2 肩部 Pitch</span><span id="val-j2" class="text-emerald-300 font-mono">45°</span></div>
+        <input id="sl-j2" type="range" min="0" max="90" value="45" class="w-full" oninput="onSlider('j2', this.value)" />
+      </div>
+      <div class="text-[11px]">
+        <div class="flex justify-between"><span>J3 肘部 Pitch (-180°平折)</span><span id="val-j3" class="text-emerald-300 font-mono">-35°</span></div>
+        <input id="sl-j3" type="range" min="-178" max="20" value="-35" class="w-full" oninput="onSlider('j3', this.value)" />
+      </div>
+    </div>
+
+    <!-- Lighting & Scene Toggles -->
+    <div class="border-t border-slate-700/70 pt-2 space-y-1.5 text-[11px]">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">光照与场景开关</div>
+      <div>
+        <div class="flex justify-between"><span>💡 顶部双 T5 1.2m LED 亮度</span><span id="val-led" class="text-amber-300 font-mono">100%</span></div>
+        <input id="sl-led" type="range" min="0" max="100" value="100" class="w-full" oninput="onLedSlider(this.value)" />
+      </div>
+      <label class="flex items-center justify-between py-1 cursor-pointer">
+        <span>📷 显示顶部双相机 1m² 视场锥</span>
+        <input id="chkFov" type="checkbox" checked class="accent-sky-400 w-3.5 h-3.5" />
+      </label>
+      <label class="flex items-center justify-between py-1 cursor-pointer">
+        <span>🤖 显示桌面 RoboMaster 机甲车</span>
+        <input id="chkRM" type="checkbox" checked class="accent-sky-400 w-3.5 h-3.5" />
+      </label>
+      <label class="flex items-center justify-between py-1 cursor-pointer">
+        <span>🪑 显示前方人体工学办公椅</span>
+        <input id="chkChair" type="checkbox" checked class="accent-sky-400 w-3.5 h-3.5" />
+      </label>
+    </div>
+
+    <!-- Legend -->
+    <div class="border-t border-slate-700/70 pt-2 text-[10px] text-slate-400 space-y-0.5 mt-auto">
+      <div>• 左后方：拓竹 P3C + AMS 3P（4040 悬挑 + 45° 斜撑）</div>
+      <div>• 中后方：3 层 15 格模块化螺丝/零件架</div>
+      <div>• 右后方：侧挂清扫垃圾桶（桶口低于桌面 15mm）</div>
+    </div>
+  </div>
+
+<script>
+// =============================================================================
+// 1. Minimal High-Quality WebGL Engine (Zero External Dependencies, 60 FPS)
+//    Includes dual overhead T5 LED point/area illumination + soft floor vignette!
+// =============================================================================
+const canvas = document.getElementById('glCanvas');
+const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
+
+const VS = `
+  attribute vec3 aPos;
+  attribute vec3 aNorm;
+  uniform mat4 uMVP;
+  uniform mat4 uModel;
+  varying vec3 vWPos;
+  varying vec3 vWNorm;
+  void main() {
+    vec4 wp = uModel * vec4(aPos, 1.0);
+    vWPos = wp.xyz;
+    vWNorm = normalize(mat3(uModel) * aNorm);
+    gl_Position = uMVP * wp;
+  }
+`;
+
+const FS = `
+  precision highp float;
+  varying vec3 vWPos;
+  varying vec3 vWNorm;
+  uniform vec3 uColor;
+  uniform float uMetal;
+  uniform float uAlpha;
+  uniform float uEmissive;
+  uniform float uLedPower;
+  uniform vec3 uEye;
+
+  vec3 calcTubeLight(vec3 p, vec3 N, vec3 V, vec3 pA, vec3 pB, vec3 col, float power) {
+    // Closest point on the 1.2m T5 LED tube segment
+    vec3 ab = pB - pA;
+    float t = clamp(dot(p - pA, ab) / dot(ab, ab), 0.0, 1.0);
+    vec3 closest = pA + ab * t;
+    vec3 Lvec = closest - p;
+    float dist = length(Lvec);
+    vec3 L = Lvec / max(dist, 0.001);
+    // Downward directional bias of T5 fixture
+    float downBias = smoothstep(-0.15, 0.45, -L.y);
+    float atten = power * downBias / (0.35 + 0.55 * dist * dist);
+    float diff = max(dot(N, L), 0.0);
+    vec3 H = normalize(L + V);
+    float spec = pow(max(dot(N, H), 0.0), mix(18.0, 72.0, uMetal)) * mix(0.15, 0.65, uMetal);
+    return col * (uColor * diff + vec3(spec)) * atten;
+  }
+
+  void main() {
+    vec3 N = normalize(vWNorm);
+    vec3 V = normalize(uEye - vWPos);
+
+    // Subtle ambient studio fill (darker when T5 LEDs are turned off so LED effect pops!)
+    vec3 Lsun = normalize(vec3(0.55, 0.85, 0.45));
+    vec3 Lfill = normalize(vec3(-0.6, 0.35, -0.5));
+    float d1 = max(dot(N, Lsun), 0.0);
+    float d2 = max(dot(N, Lfill), 0.0);
+    float amb = mix(0.16, 0.24, uLedPower);
+    vec3 base = uColor * (amb + d1 * 0.38 + d2 * 0.16);
+    float specSun = pow(max(dot(N, normalize(Lsun + V)), 0.0), mix(24.0, 88.0, uMetal)) * mix(0.08, 0.40, uMetal);
+    base += vec3(0.95, 0.97, 1.0) * specSun;
+
+    // Two real 1.2m T5 LED tubes (front Z=+0.48, rear Z=-0.48, height Y=1.96m in WebGL Y-up!)
+    // Note: WebGL world uses X = right, Y = up, Z = forward (front of desk = +0.5, rear = -0.5)
+    vec3 ledCol = vec3(1.0, 0.97, 0.91);
+    base += calcTubeLight(vWPos, N, V, vec3(-0.60, 1.96,  0.48), vec3(0.60, 1.96,  0.48), ledCol, uLedPower * 0.95);
+    base += calcTubeLight(vWPos, N, V, vec3(-0.60, 1.96, -0.48), vec3(0.60, 1.96, -0.48), ledCol, uLedPower * 0.95);
+
+    // Contact shadow darkening near floor under desk
+    if (vWPos.y < 0.015) {
+      float dx = max(abs(vWPos.x) - 1.02, 0.0);
+      float dz = max(abs(vWPos.z + 0.08) - 0.62, 0.0);
+      float d = length(vec2(dx, dz));
+      float ao = mix(0.68, 1.0, smoothstep(0.0, 0.45, d));
+      base *= ao;
+    }
+
+    // Emissive (for glowing T5 LED tubes & RoboMaster cyan armor LEDs)
+    vec3 finalCol = mix(base, uColor * (1.0 + uEmissive * 0.4), clamp(uEmissive, 0.0, 1.0));
+    gl_FragColor = vec4(finalCol, uAlpha);
+  }
+`;
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+gl.useProgram(prog);
+
+const locPos = gl.getAttribLocation(prog, 'aPos');
+const locNorm = gl.getAttribLocation(prog, 'aNorm');
+const uMVP = gl.getUniformLocation(prog, 'uMVP');
+const uModel = gl.getUniformLocation(prog, 'uModel');
+const uColor = gl.getUniformLocation(prog, 'uColor');
+const uMetal = gl.getUniformLocation(prog, 'uMetal');
+const uAlpha = gl.getUniformLocation(prog, 'uAlpha');
+const uEmissive = gl.getUniformLocation(prog, 'uEmissive');
+const uLedPower = gl.getUniformLocation(prog, 'uLedPower');
+const uEye = gl.getUniformLocation(prog, 'uEye');
+
+function createMesh(p, n) {
+  const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(p), gl.STATIC_DRAW);
+  const nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(n), gl.STATIC_DRAW);
+  return { pb, nb, count: p.length / 3 };
+}
+
+function makeBox() {
+  const p = [], n = [];
+  [
+    [[0,0,1],[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]],
+    [[0,0,-1],[.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]],
+    [[0,1,0],[-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5],[-.5,.5,-.5]],
+    [[0,-1,0],[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5]],
+    [[1,0,0],[.5,-.5,.5],[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5]],
+    [[-1,0,0],[-.5,-.5,-.5],[-.5,-.5,.5],[-.5,.5,.5],[-.5,.5,-.5]],
+  ].forEach(([nm, a, b, c, d]) => [a, b, c, a, c, d].forEach(v => { p.push(...v); n.push(...nm); }));
+  return createMesh(p, n);
+}
+
+function makeCyl(segs = 24) {
+  const p = [], n = [];
+  const tri = (a, b, c, na, nb, nc) => { p.push(...a, ...b, ...c); n.push(...na, ...nb, ...nc); };
+  for (let i = 0; i < segs; i++) {
+    const t0 = i / segs * Math.PI * 2, t1 = (i + 1) / segs * Math.PI * 2;
+    const c0 = Math.cos(t0), s0 = Math.sin(t0), c1 = Math.cos(t1), s1 = Math.sin(t1);
+    // Side
+    tri([c0, -.5, s0], [c1, -.5, s1], [c1, .5, s1], [c0, 0, s0], [c1, 0, s1], [c1, 0, s1]);
+    tri([c0, -.5, s0], [c1, .5, s1], [c0, .5, s0], [c0, 0, s0], [c1, 0, s1], [c0, 0, s0]);
+    // Caps
+    tri([0, .5, 0], [c1, .5, s1], [c0, .5, s0], [0, 1, 0], [0, 1, 0], [0, 1, 0]);
+    tri([0, -.5, 0], [c0, -.5, s0], [c1, -.5, s1], [0, -1, 0], [0, -1, 0], [0, -1, 0]);
+  }
+  return createMesh(p, n);
+}
+
+function makePyramid() {
+  // Apex at (0,0,0), base at Y=-1, X in [-0.5..0.5], Z in [-0.5..0.5]
+  const p = [], n = [];
+  const apex = [0, 0, 0];
+  const b0 = [-.5, -1, -.5], b1 = [.5, -1, -.5], b2 = [.5, -1, .5], b3 = [-.5, -1, .5];
+  [[apex, b0, b1, [0, 0.3, -1]], [apex, b1, b2, [1, 0.3, 0]], [apex, b2, b3, [0, 0.3, 1]], [apex, b3, b0, [-1, 0.3, 0]]]
+    .forEach(([a, b, c, nm]) => { p.push(...a, ...b, ...c); n.push(...nm, ...nm, ...nm); });
+  return createMesh(p, n);
+}
+
+const BOX = makeBox();
+const CYL = makeCyl(24);
+const PYR = makePyramid();
+
+// =============================================================================
+// 2. Matrix Math Helpers (Column-Major 4x4)
+// =============================================================================
+const I4 = () => new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+function mul4(a, b) {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++)
+    for (let r = 0; r < 4; r++)
+      o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+  return o;
+}
+function T(x, y, z) { const m = I4(); m[12]=x; m[13]=y; m[14]=z; return m; }
+function S(x, y, z) { const m = I4(); m[0]=x; m[5]=y; m[10]=z; return m; }
+function Rx(d) { const r=d*Math.PI/180, c=Math.cos(r), s=Math.sin(r); return new Float32Array([1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]); }
+function Ry(d) { const r=d*Math.PI/180, c=Math.cos(r), s=Math.sin(r); return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]); }
+function Rz(d) { const r=d*Math.PI/180, c=Math.cos(r), s=Math.sin(r); return new Float32Array([c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1]); }
+function persp(fovDeg, asp, zn, zf) {
+  const f = 1 / Math.tan(fovDeg * Math.PI / 360), m = new Float32Array(16);
+  m[0]=f/asp; m[5]=f; m[10]=(zf+zn)/(zn-zf); m[11]=-1; m[14]=(2*zf*zn)/(zn-zf);
+  return m;
+}
+function lookAt(eye, tgt, up) {
+  const sub = (a,b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+  const norm = v => { const l=Math.hypot(...v)||1; return v.map(x=>x/l); };
+  const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const z = norm(sub(eye, tgt)), x = norm(cross(up, z)), y = cross(z, x);
+  return new Float32Array([
+    x[0], y[0], z[0], 0,
+    x[1], y[1], z[1], 0,
+    x[2], y[2], z[2], 0,
+    -dot(x,eye), -dot(y,eye), -dot(z,eye), 1
+  ]);
+}
+
+// =============================================================================
+// 3. Scene State, Presets & Camera Orbit
+// =============================================================================
+const state = { gx: -220, gy: 580, gz: 1560, j1: 0, j2: 45, j3: -35, led: 1.0 };
+const target = { ...state };
+let autoOrbit = false, demoRunning = false, demoTimer = 0, demoIdx = 0;
+
+const MODES = {
+  human: { gx: 0,    gy: 880, gz: 1730, j1: 0,   j2: 0,  j3: -178 },
+  work:  { gx: -220, gy: 580, gz: 1560, j1: 0,   j2: 45, j3: -35  },
+  p3c:   { gx: -540, gy: 820, gz: 1460, j1: -90, j2: 52, j3: -45  },
+  sweep: { gx: 560,  gy: 760, gz: 1500, j1: 85,  j2: 38, j3: -25  },
+};
+
+function applyMode(name) {
+  Object.assign(target, MODES[name]);
+  ['human', 'work', 'p3c', 'sweep'].forEach(k => {
+    document.getElementById('m-' + k).classList.toggle('btn-active', k === name);
+  });
+  syncSlidersFromTarget();
+}
+function syncSlidersFromTarget() {
+  for (const k of ['gx', 'gy', 'gz', 'j1', 'j2', 'j3']) {
+    document.getElementById('sl-' + k).value = Math.round(target[k]);
+    const unit = k.startsWith('g') ? ' mm' : '°';
+    document.getElementById('val-' + k).textContent = Math.round(target[k]) + unit;
+  }
+}
+function onSlider(key, val) {
+  demoRunning = false;
+  document.getElementById('btnDemo').classList.remove('btn-active');
+  target[key] = parseFloat(val);
+  const unit = key.startsWith('g') ? ' mm' : '°';
+  document.getElementById('val-' + key).textContent = Math.round(val) + unit;
+}
+function onLedSlider(val) {
+  target.led = parseFloat(val) / 100.0;
+  document.getElementById('val-led').textContent = Math.round(val) + '%';
+}
+function toggleAutoOrbit() {
+  autoOrbit = !autoOrbit;
+  document.getElementById('btnOrbit').classList.toggle('btn-active', autoOrbit);
+}
+function toggleDemo() {
+  demoRunning = !demoRunning;
+  document.getElementById('btnDemo').classList.toggle('btn-active', demoRunning);
+  document.getElementById('btnDemo').textContent = demoRunning ? '⏸ 暂停全自动演示' : '▶ 开启全自动演示循环';
+  demoTimer = 0;
+}
+
+// Camera spherical coordinates around workbench center (0, 1.0, -0.05)
+const cam = { yaw: 0.58, pitch: 0.28, dist: 3.9, tx: 0.0, ty: 0.98, tz: -0.08 };
+const camTarget = { ...cam };
+function setCam(v) {
+  autoOrbit = false;
+  document.getElementById('btnOrbit').classList.remove('btn-active');
+  if (v === 'iso')   Object.assign(camTarget, { yaw: 0.58,  pitch: 0.28, dist: 3.85, tx: 0, ty: 0.98, tz: -0.08 });
+  if (v === 'front') Object.assign(camTarget, { yaw: 0.0,   pitch: 0.10, dist: 3.75, tx: 0, ty: 1.00, tz: 0.0   });
+  if (v === 'rear')  Object.assign(camTarget, { yaw: 2.55,  pitch: 0.30, dist: 3.85, tx: 0, ty: 0.96, tz: -0.15 });
+  if (v === 'side')  Object.assign(camTarget, { yaw: 1.57,  pitch: 0.08, dist: 3.70, tx: 0, ty: 1.00, tz: -0.15 });
+  if (v === 'top')   Object.assign(camTarget, { yaw: 0.0,   pitch: 1.48, dist: 3.95, tx: 0, ty: 0.75, tz: -0.15 });
+}
+
+// Pointer controls (orbit + pan + zoom)
+let dragMode = 0, lx = 0, ly = 0;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  dragMode = e.button === 2 ? 2 : 1;
+  lx = e.clientX; ly = e.clientY;
+  autoOrbit = false; document.getElementById('btnOrbit').classList.remove('btn-active');
+});
+window.addEventListener('pointerup', () => dragMode = 0);
+window.addEventListener('pointermove', e => {
+  if (!dragMode) return;
+  const dx = e.clientX - lx, dy = e.clientY - ly;
+  lx = e.clientX; ly = e.clientY;
+  if (dragMode === 1) {
+    camTarget.yaw -= dx * 0.0065;
+    camTarget.pitch = Math.max(-0.15, Math.min(1.52, camTarget.pitch + dy * 0.0065));
+  } else {
+    const s = camTarget.dist * 0.0014;
+    camTarget.tx -= dx * s * Math.cos(camTarget.yaw);
+    camTarget.tz += dx * s * Math.sin(camTarget.yaw);
+    camTarget.ty += dy * s;
+  }
+});
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  camTarget.dist = Math.max(1.4, Math.min(7.5, camTarget.dist * (1 + e.deltaY * 0.001)));
+}, { passive: false });
+
+// =============================================================================
+// 4. Scene Draw Queue (Opaque first, Transparent second!)
+// =============================================================================
+let opaqueList = [], transList = [];
+function pushMesh(mesh, model, color, metal = 0.25, alpha = 1.0, emissive = 0.0) {
+  const item = { mesh, model, color, metal, alpha, emissive };
+  if (alpha < 0.99) transList.push(item); else opaqueList.push(item);
+}
+function box(M, sx, sy, sz, col, metal = 0.25, alpha = 1.0, em = 0.0) {
+  pushMesh(BOX, mul4(M, S(sx, sy, sz)), col, metal, alpha, em);
+}
+function cyl(M, r, h, col, metal = 0.35, alpha = 1.0, em = 0.0) {
+  pushMesh(CYL, mul4(M, S(r, h, r)), col, metal, alpha, em);
+}
+
+// Coordinate conversion helper:
+// CAD (mm): X in [-1000..1000], Y in [0=front..1000=rear..1560=P3C], Z in [0=floor..2030=top]
+// WebGL (m): X = cadX/1000, Y = cadZ/1000, Z = (500 - cadY)/1000  (so front = +0.5, rear = -0.5)
+const W = (cx, cy, cz) => T(cx / 1000, cz / 1000, (500 - cy) / 1000);
+
+function buildScene() {
+  opaqueList = []; transList = [];
+
+  const C_ALU   = [0.76, 0.78, 0.81];
+  const C_DARK  = [0.22, 0.25, 0.30];
+  const C_GAN   = [0.30, 0.34, 0.40];
+  const C_DESK  = [0.84, 0.76, 0.64];
+  const C_RACK  = [0.80, 0.62, 0.20];
+  const C_SCREW = [0.68, 0.70, 0.74];
+  const C_MOTOR = [0.14, 0.15, 0.18];
+  const C_FLOOR = [0.46, 0.48, 0.51];
+  const C_WALL  = [0.72, 0.74, 0.77];
+
+  // --- A. Lab Floor & Subtle Backdrop Wall ---
+  box(T(0, -0.01, 0), 10.0, 0.02, 10.0, C_FLOOR, 0.12);
+  box(T(0, 2.2, -2.1), 10.0, 4.5, 0.04, C_WALL, 0.02);
+
+  // --- B. Main Workbench 4080/4040 Frame (2m x 1m x 75cm, Columns straight to 2.03m) ---
+  // 4 Corner 4080 Columns (40mm in X, 80mm in Y_cad -> 0.04 x 1.99 x 0.08)
+  for (const [cx, cy] of [[-980, 40], [980, 40], [-980, 960], [980, 960]]) {
+    cyl(W(cx, cy, 18), 0.024, 0.036, [0.12, 0.12, 0.14], 0.1);
+    box(W(cx, cy, 1035), 0.04, 1.99, 0.08, C_ALU, 0.72);
+  }
+  // Rear center lower leg
+  cyl(W(0, 980, 18), 0.024, 0.036, [0.12, 0.12, 0.14], 0.1);
+  box(W(0, 980, 342), 0.04, 0.605, 0.04, C_ALU, 0.72);
+
+  // Tabletop 4-side 4080 vertical perimeter
+  box(W(0, 20, 685),   1.92, 0.08, 0.04, C_ALU, 0.72);
+  box(W(0, 980, 685),  1.92, 0.08, 0.04, C_ALU, 0.72);
+  box(W(-980, 500, 685), 0.04, 0.08, 0.84, C_ALU, 0.72);
+  box(W(980, 500, 685),  0.04, 0.08, 0.84, C_ALU, 0.72);
+  // Lower ties
+  box(W(-980, 500, 200), 0.04, 0.04, 0.84, C_ALU, 0.72);
+  box(W(980, 500, 200),  0.04, 0.04, 0.84, C_ALU, 0.72);
+  box(W(0, 980, 200),    1.92, 0.04, 0.04, C_ALU, 0.72);
+  // Warm-oak tabletop (2000 x 1000 x 25 mm)
+  box(W(0, 500, 737.5), 2.00, 0.025, 1.00, C_DESK, 0.08);
+
+  // --- C. Top Flush 4040 Frame + 2 Flush Camera Bars + 2 T5 1.2m LEDs ---
+  box(W(0, 20, 2010),    1.92, 0.04, 0.04, C_ALU, 0.72);
+  box(W(0, 980, 2010),   1.92, 0.04, 0.04, C_ALU, 0.72);
+  box(W(-980, 500, 2010), 0.04, 0.04, 0.84, C_ALU, 0.72);
+  box(W(980, 500, 2010),  0.04, 0.04, 0.84, C_ALU, 0.72);
+
+  const showFov = document.getElementById('chkFov').checked;
+  for (const cx of [-500, 500]) {
+    box(W(cx, 500, 2010), 0.04, 0.04, 0.92, C_ALU, 0.72);
+    // Distortion-free overhead camera
+    box(W(cx, 500, 1972), 0.044, 0.036, 0.044, C_MOTOR, 0.4);
+    cyl(W(cx, 500, 1940), 0.016, 0.028, [0.08, 0.08, 0.10], 0.6);
+    cyl(W(cx, 500, 1925), 0.012, 0.004, [0.15, 0.65, 0.95], 0.8, 1.0, 0.3);
+    if (showFov) {
+      pushMesh(PYR, mul4(W(cx, 500, 1924), S(1.0, 1.174, 1.0)), [0.22, 0.72, 0.98], 0.0, 0.12, 0.25);
+    }
+  }
+
+  // Two T5 1.2m Integrated LED Tubes under front & rear top 4040 beams
+  const ledEm = state.led * 1.3;
+  const ledCol = state.led > 0.05 ? [1.0, 0.98, 0.92] : [0.75, 0.76, 0.78];
+  for (const ty of [20, 980]) {
+    box(W(0, ty, 1983), 1.20, 0.014, 0.022, C_ALU, 0.6);
+    box(W(0, ty, 1968), 1.18, 0.016, 0.018, ledCol, 0.05, 1.0, ledEm);
+  }
+
+  // --- D. Z-Axis 4-Corner Tr16 Leadscrews + HGR15 Rails + Steppers ---
+  const gz = state.gz, gy = state.gy, gx = state.gx;
+  for (const [cx, cy, sgn, yr, ys] of [[-980,40,1,20,60],[-980,960,1,980,940],[980,40,-1,20,60],[980,960,-1,980,940]]) {
+    const xf = cx + sgn * 20;
+    box(W(xf + sgn*7.5, yr, 1395), 0.015, 1.15, 0.015, C_DARK, 0.7);
+    cyl(W(xf + sgn*18,  ys, 1395), 0.008, 1.15, C_SCREW, 0.8);
+    box(W(xf + sgn*18,  ys, 2033), 0.057, 0.076, 0.057, C_MOTOR, 0.35);
+    box(W(xf + sgn*28,  cy, gz),   0.016, 0.096, 0.084, C_DARK, 0.5);
+  }
+
+  // --- E. Elevating Left/Right 1m Y-Axis Beams + TOP-MOUNTED 2m X-Bridge ---
+  for (const sx of [-904, 904]) {
+    box(W(sx, 500, gz), 0.04, 0.08, 1.00, C_GAN, 0.65);
+    box(W(sx, 500, gz + 47.5), 0.015, 0.015, 0.92, C_DARK, 0.75); // Top HGR15 rail
+    const sgn = sx < 0 ? 1 : -1;
+    cyl(mul4(W(sx + sgn*34, 500, gz + 15), Rx(90)), 0.008, 0.90, C_SCREW, 0.85); // SFU1610 screw
+    box(W(sx + sgn*34, 985, gz + 15), 0.057, 0.057, 0.076, C_MOTOR, 0.35);
+    // Y-carriage sitting ON TOP of Y-rail
+    box(W(sx, gy, gz + 67), 0.056, 0.024, 0.11, C_DARK, 0.5);
+  }
+
+  // Single 2m X-Bridge (4080 Vertical) sitting ON TOP of Y-carriages!
+  const zx = gz + 119;
+  box(W(0, gy, zx), 1.86, 0.08, 0.04, C_GAN, 0.65);
+  // Front vertical face: dual HGR15 rails + golden 1.5M helical gear rack
+  box(W(0, gy - 27.5, zx + 20), 1.74, 0.015, 0.015, C_DARK, 0.75);
+  box(W(0, gy - 27.5, zx - 20), 1.74, 0.015, 0.015, C_DARK, 0.75);
+  box(W(0, gy - 27.5, zx),      1.74, 0.015, 0.015, C_RACK, 0.78);
+
+  // X-Carriage L-Plate + X Drive Motor
+  const zArm = zx - 58;
+  box(W(gx, gy - 46, zx - 6), 0.14, 0.094, 0.014, C_DARK, 0.5);
+  box(W(gx, gy + 12, zArm + 6), 0.14, 0.012, 0.13, C_DARK, 0.5);
+  box(W(gx + 42, gy - 95, zx), 0.057, 0.057, 0.088, C_MOTOR, 0.35);
+
+  // --- F. Inverted V8.8 1.02m Ultra-Slim QDD Arm (Exact L1=540, L2=180!) ---
+  const M_base = mul4(W(gx, gy + 12, zArm), Rx(180)); // Inverted! Local +Y now points DOWN (-Y world)!
+  // Base flange Ø118 (teal) + RU42 + J1 turntable
+  cyl(mul4(M_base, T(0, 0.004, 0)), 0.059, 0.008, [0.22, 0.72, 0.68], 0.7);
+  cyl(mul4(M_base, T(0, 0.018, 0)), 0.040, 0.020, [0.65, 0.68, 0.72], 0.75);
+  const M_j1 = mul4(M_base, mul4(T(0, 0.028, 0), Ry(state.j1)));
+  box(mul4(M_j1, T(0.036, 0.004, 0)), 0.155, 0.008, 0.084, [0.32, 0.36, 0.42], 0.6);
+  cyl(mul4(M_j1, T(0.092, 0.025, 0)), 0.039, 0.0455, C_MOTOR, 0.55); // J1 RS02
+  // J2 RS03 shoulder motor (axis along local Z)
+  cyl(mul4(M_j1, mul4(T(0, 0.0573, -0.005), Rx(90))), 0.049, 0.0566, C_MOTOR, 0.55);
+  // Upper arm (50x25 CF tube, L1 = 0.54m)
+  const M_j2 = mul4(M_j1, mul4(T(0, 0.0573, 0.0365), Rz(state.j2)));
+  box(mul4(M_j2, T(0.02, 0, 0)), 0.06, 0.054, 0.029, [0.84, 0.36, 0.34], 0.6); // Red shoulder insert
+  box(mul4(M_j2, T(0.27, 0, 0)), 0.464, 0.050, 0.025, [0.14, 0.16, 0.19], 0.45); // 50x25 CF tube
+  // J3 Elbow RS02 + Gold collar
+  const M_el = mul4(M_j2, T(0.54, 0, 0));
+  cyl(mul4(M_el, mul4(T(0, 0, -0.015), Rx(90))), 0.039, 0.0455, C_MOTOR, 0.55);
+  cyl(mul4(M_el, mul4(T(0, 0, 0.0), Rx(90))), 0.042, 0.014, [0.92, 0.72, 0.22], 0.7);
+  // Forearm (40x20 CF tube, L2 = 0.18m, nested offset in -Z!)
+  const M_j3 = mul4(M_el, mul4(T(0, 0, -0.0485), Rz(state.j3)));
+  box(mul4(M_j3, T(0.09, 0, 0)), 0.15, 0.040, 0.020, [0.14, 0.16, 0.19], 0.45);
+  // 3x RS05 Wrist + Sky-blue/Purple L-brackets + MGN9H Gripper
+  const M_w = mul4(M_j3, T(0.18, 0, 0));
+  cyl(mul4(M_w, mul4(T(0.024, 0, 0), Rz(90))), 0.023, 0.047, C_MOTOR, 0.55); // J4
+  box(mul4(M_w, T(0.065, 0, 0)), 0.046, 0.048, 0.048, [0.28, 0.68, 0.92], 0.65); // Blue L1
+  cyl(mul4(M_w, mul4(T(0.075, 0, 0), Rx(90))), 0.023, 0.047, C_MOTOR, 0.55); // J5
+  box(mul4(M_w, T(0.105, 0, 0)), 0.040, 0.044, 0.044, [0.72, 0.44, 0.86], 0.65); // Purple L2
+  cyl(mul4(M_w, mul4(T(0.132, 0, 0), Rz(90))), 0.023, 0.047, C_MOTOR, 0.55); // J6
+  // Parallel Gripper
+  box(mul4(M_w, T(0.175, 0, 0)), 0.042, 0.084, 0.036, [0.12, 0.14, 0.17], 0.4);
+  box(mul4(M_w, T(0.228,  0.026, 0)), 0.066, 0.012, 0.020, [0.16, 0.72, 0.48], 0.2);
+  box(mul4(M_w, T(0.228, -0.026, 0)), 0.066, 0.012, 0.020, [0.16, 0.72, 0.48], 0.2);
+
+  // --- G1. LEFT REAR: Single Bambu Lab P3C + AMS 3P (4040 Cantilever + 45° Struts) ---
+  const pxP3C = -560;
+  box(W(pxP3C - 210, 1280, 705), 0.04, 0.04, 0.56, C_ALU, 0.72);
+  box(W(pxP3C + 210, 1280, 705), 0.04, 0.04, 0.56, C_ALU, 0.72);
+  box(W(pxP3C, 1540, 705),       0.38, 0.04, 0.04, C_ALU, 0.72);
+  // Two 45° diagonal struts
+  for (const sx of [pxP3C - 210, pxP3C + 210]) {
+    box(mul4(W(sx, 1237, 447), Rx(45)), 0.04, 0.04, 0.67, C_ALU, 0.72);
+  }
+  box(W(pxP3C, 1280, 737.5), 0.46, 0.025, 0.56, C_GAN, 0.4);
+  // P3C Printer body + Gold PEI bed + Front glass + AMS 3P
+  box(W(pxP3C, 1280, 1020), 0.413, 0.540, 0.538, [0.18, 0.20, 0.23], 0.35);
+  box(W(pxP3C, 1250, 915),  0.256, 0.008, 0.256, [0.82, 0.64, 0.20], 0.65); // PEI plate
+  box(W(pxP3C, 1009, 1015), 0.330, 0.360, 0.006, [0.20, 0.32, 0.42], 0.8, 0.42); // Glass door
+  box(W(pxP3C - 90, 1007, 1245), 0.115, 0.055, 0.008, [0.10, 0.22, 0.34], 0.6, 1.0, 0.25); // Screen
+  box(W(pxP3C, 1280, 1400), 0.405, 0.220, 0.508, [0.26, 0.28, 0.31], 0.3); // AMS base
+  box(W(pxP3C, 1280, 1595), 0.395, 0.175, 0.498, [0.18, 0.20, 0.24], 0.6, 0.55); // AMS translucent lid
+
+  // --- G2. CENTER REAR: 3-Tier 15-Bin Modular Screw & Parts Rack (X = 0) ---
+  box(W(-250, 1220, 965), 0.04, 0.60, 0.04, C_ALU, 0.72);
+  box(W( 250, 1220, 965), 0.04, 0.60, 0.04, C_ALU, 0.72);
+  box(W(-250, 1120, 705), 0.04, 0.04, 0.24, C_ALU, 0.72);
+  box(W( 250, 1120, 705), 0.04, 0.04, 0.24, C_ALU, 0.72);
+  box(W(0, 1238, 1005),   0.52, 0.52, 0.008, C_GAN, 0.4);
+  const tierCols = [[0.18, 0.50, 0.85], [0.90, 0.58, 0.14], [0.18, 0.68, 0.46]];
+  [755, 915, 1075].forEach((zs, ti) => {
+    box(W(0, 1115, zs), 0.50, 0.008, 0.20, C_GAN, 0.4);
+    for (let ci = 0; ci < 5; ci++) {
+      box(W(-196 + ci * 98, 1115, zs + 46), 0.086, 0.080, 0.17, tierCols[ti], 0.15);
+    }
+  });
+
+  // --- G3. RIGHT REAR: Suspended Trash / Desk-Sweep Bin (X = +580) ---
+  const pxBin = 580;
+  box(W(pxBin - 210, 1180, 705), 0.04, 0.04, 0.36, C_ALU, 0.72);
+  box(W(pxBin + 210, 1180, 705), 0.04, 0.04, 0.36, C_ALU, 0.72);
+  box(W(pxBin, 1175, 505), 0.38, 0.45, 0.34, [0.22, 0.24, 0.28], 0.2);
+  box(W(pxBin, 1175, 728), 0.41, 0.016, 0.36, [0.16, 0.18, 0.22], 0.25);
+
+  // --- H. Scene Props: RoboMaster Mecanum Robot on Desk ---
+  if (document.getElementById('chkRM').checked) {
+    const rmM = mul4(W(260, 440, 750), Ry(-28));
+    // 4 Mecanum wheels
+    for (const [wx, wz] of [[-0.145,-0.125],[0.145,-0.125],[-0.145,0.125],[0.145,0.125]]) {
+      cyl(mul4(rmM, mul4(T(wx, 0.052, wz), Rz(90))), 0.052, 0.048, [0.14, 0.15, 0.17], 0.2);
+      cyl(mul4(rmM, mul4(T(wx, 0.052, wz), Rz(90))), 0.026, 0.052, [0.35, 0.38, 0.42], 0.65);
+    }
+    // Armored chassis + glowing cyan LED armor bars
+    box(mul4(rmM, T(0, 0.075, 0)), 0.23, 0.068, 0.29, [0.20, 0.22, 0.25], 0.45);
+    box(mul4(rmM, T(0, 0.078,  0.148)), 0.14, 0.014, 0.008, [0.10, 0.85, 1.0], 0.2, 1.0, 0.9);
+    box(mul4(rmM, T(0, 0.078, -0.148)), 0.14, 0.014, 0.008, [0.10, 0.85, 1.0], 0.2, 1.0, 0.9);
+    box(mul4(rmM, T(-0.118, 0.078, 0)), 0.008, 0.014, 0.15, [0.10, 0.85, 1.0], 0.2, 1.0, 0.9);
+    box(mul4(rmM, T( 0.118, 0.078, 0)), 0.008, 0.014, 0.15, [0.10, 0.85, 1.0], 0.2, 1.0, 0.9);
+    // Gimbal turret + blaster barrel
+    cyl(mul4(rmM, T(0, 0.125, 0)), 0.062, 0.036, [0.16, 0.18, 0.21], 0.5);
+    box(mul4(rmM, T(0, 0.185, -0.01)), 0.12, 0.095, 0.13, [0.22, 0.25, 0.29], 0.45);
+    cyl(mul4(rmM, mul4(T(0, 0.185, 0.095), Rx(90))), 0.014, 0.13, [0.12, 0.13, 0.15], 0.7);
+    cyl(mul4(rmM, mul4(T(0, 0.185, 0.160), Rx(90))), 0.016, 0.018, [0.95, 0.45, 0.10], 0.3); // Orange muzzle
+  }
+
+  // --- I. Scene Props: Ergonomic Mesh Office Chair in Front of Desk ---
+  if (document.getElementById('chkChair').checked) {
+    const chM = mul4(W(-320, -280, 0), Ry(22));
+    // 5-star caster base + gas cylinder
+    for (let i = 0; i < 5; i++) {
+      const a = i * 72;
+      const legM = mul4(chM, Ry(a));
+      box(mul4(legM, T(0, 0.065, 0.155)), 0.032, 0.024, 0.31, [0.18, 0.19, 0.22], 0.55);
+      cyl(mul4(legM, T(0, 0.028, 0.295)), 0.026, 0.044, [0.10, 0.10, 0.12], 0.2);
+    }
+    cyl(mul4(chM, T(0, 0.24, 0)), 0.028, 0.34, [0.14, 0.15, 0.17], 0.75);
+    // Seat cushion
+    box(mul4(chM, T(0, 0.44, 0.02)), 0.48, 0.055, 0.46, [0.16, 0.17, 0.20], 0.15);
+    // Curved mesh backrest + frame
+    box(mul4(chM, mul4(T(0, 0.74, 0.24), Rx(12))), 0.45, 0.54, 0.032, [0.13, 0.14, 0.17], 0.18);
+    box(mul4(chM, mul4(T(0, 0.54, 0.22), Rx(16))), 0.10, 0.26, 0.036, [0.22, 0.24, 0.28], 0.6);
+    // Armrests
+    for (const ax of [-0.26, 0.26]) {
+      box(mul4(chM, T(ax, 0.54, 0.04)), 0.028, 0.20, 0.036, [0.18, 0.19, 0.22], 0.5);
+      box(mul4(chM, T(ax, 0.65, 0.02)), 0.075, 0.024, 0.25, [0.14, 0.15, 0.17], 0.2);
+    }
+  }
+}
+
+// =============================================================================
+// 5. Render Loop
+// =============================================================================
+function drawList(list, vp) {
+  for (const it of list) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, it.mesh.pb);
+    gl.vertexAttribPointer(locPos, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(locPos);
+    gl.bindBuffer(gl.ARRAY_BUFFER, it.mesh.nb);
+    gl.vertexAttribPointer(locNorm, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(locNorm);
+    gl.uniformMatrix4fv(uModel, false, it.model);
+    gl.uniformMatrix4fv(uMVP, false, vp);
+    gl.uniform3fv(uColor, it.color);
+    gl.uniform1f(uMetal, it.metal);
+    gl.uniform1f(uAlpha, it.alpha);
+    gl.uniform1f(uEmissive, it.emissive);
+    gl.drawArrays(gl.TRIANGLES, 0, it.mesh.count);
+  }
+}
+
+let lastT = performance.now();
+const demoSeq = ['work', 'p3c', 'sweep', 'human'];
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+
+  // Resize canvas
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.floor(canvas.clientWidth * dpr), h = Math.floor(canvas.clientHeight * dpr);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
+
+  if (autoOrbit) camTarget.yaw += dt * 0.35;
+  if (demoRunning) {
+    demoTimer += dt;
+    if (demoTimer > 3.2) {
+      demoTimer = 0;
+      demoIdx = (demoIdx + 1) % demoSeq.length;
+      applyMode(demoSeq[demoIdx]);
+    }
+  }
+
+  // Smooth interpolation
+  const k = 1 - Math.exp(-dt * 7.0);
+  for (const key in state) state[key] += (target[key] - state[key]) * k;
+  for (const key in cam) cam[key] += (camTarget[key] - cam[key]) * k;
+
+  const ex = cam.tx + cam.dist * Math.cos(cam.pitch) * Math.sin(cam.yaw);
+  const ey = cam.ty + cam.dist * Math.sin(cam.pitch);
+  const ez = cam.tz + cam.dist * Math.cos(cam.pitch) * Math.cos(cam.yaw);
+
+  const P = persp(38, w / Math.max(h, 1), 0.05, 30.0);
+  const V = lookAt([ex, ey, ez], [cam.tx, cam.ty, cam.tz], [0, 1, 0]);
+  const VP = mul4(P, V);
+
+  gl.clearColor(0.09, 0.11, 0.15, 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.uniform3f(uEye, ex, ey, ez);
+  gl.uniform1f(uLedPower, state.led);
+
+  buildScene();
+
+  gl.disable(gl.BLEND);
+  gl.depthMask(true);
+  drawList(opaqueList, VP);
+
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  drawList(transList, VP);
+  gl.depthMask(true);
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
