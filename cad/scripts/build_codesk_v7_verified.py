@@ -58,9 +58,6 @@ ART_DIR = r"C:\Users\nextb\.gemini\antigravity\brain\a24f0aca-411f-427d-adba-5ec
 
 for d in (TMF_DIR, MEDIA_DIR):
     os.makedirs(d, exist_ok=True)
-for old in os.listdir(TMF_DIR):
-    if old.endswith(".3mf"):
-        os.remove(os.path.join(TMF_DIR, old))
 
 # Colors
 C_ALU       = Color(0.78, 0.80, 0.82, 1.0)
