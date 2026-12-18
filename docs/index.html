@@ -26,12 +26,12 @@
   <!-- Top-Left Title & Camera Bar -->
   <div class="glass fixed top-3 left-3 z-10 rounded-xl px-3.5 py-2.5 max-w-[540px] shadow-2xl">
     <div class="flex items-center gap-2 flex-wrap">
-      <span class="text-sm font-bold tracking-tight text-white"><span class="text-sky-400">CO</span>DESK · AI 协作创客工作台</span>
-      <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/25 text-sky-300 border border-sky-400/40">2m×1m×75cm · 4080立柱</span>
-      <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/40">V8.8 1.02m QDD臂</span>
+      <span class="text-sm font-bold tracking-tight text-white"><span class="text-orange-400">CO</span>DESK V7.0 · AI 协作创客工作台</span>
+      <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-orange-500/25 text-orange-300 border border-orange-400/40">外置Z/Y · 全PETG打印件</span>
+      <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/40">断电安全折叠停靠</span>
     </div>
     <p class="text-[11px] text-slate-300 mt-1">
-      左键拖动旋转 · 右键拖动平移 · 滚轮缩放 ｜ X齿条 · Y双丝杆 · Z四角梯形丝杆
+      左键旋转 · 右键平移 · 滚轮缩放 ｜ 单轨后齿条 X(2290mm) · 外置双 SFU1610 Y · 外置四角 Tr16 Z
     </p>
     <div class="flex flex-wrap gap-1.5 mt-2 text-[11px]">
       <button onclick="setCam('iso')"   class="btn px-2.5 py-1 rounded-md border border-slate-600/70 bg-slate-800/70 text-slate-200">等轴测</button>
@@ -49,7 +49,7 @@
     <div>
       <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">一键场景模式</div>
       <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-        <button id="m-human" onclick="applyMode('human')" class="btn px-2 py-1.5 rounded-lg border border-slate-600/70 bg-slate-800/70 text-left">🧑‍💻 人在桌前<div class="text-[9px] text-slate-400">升顶+平折避让</div></button>
+        <button id="m-human" onclick="applyMode('human')" class="btn px-2 py-1.5 rounded-lg border border-slate-600/70 bg-slate-800/70 text-left">🔌 断电安全停靠<div class="text-[9px] text-emerald-300">172°折叠坐实托架</div></button>
         <button id="m-work"  onclick="applyMode('work')"  class="btn btn-active px-2 py-1.5 rounded-lg border border-slate-600/70 bg-slate-800/70 text-left">🤖 AI 桌面作业<div class="text-[9px] text-slate-300">对准 RM 机甲车</div></button>
         <button id="m-p3c"   onclick="applyMode('p3c')"   class="btn px-2 py-1.5 rounded-lg border border-slate-600/70 bg-slate-800/70 text-left">🖨️ P3C 自动取件<div class="text-[9px] text-slate-400">左后方打印机</div></button>
         <button id="m-sweep" onclick="applyMode('sweep')" class="btn px-2 py-1.5 rounded-lg border border-slate-600/70 bg-slate-800/70 text-left">🧹 清扫进桶<div class="text-[9px] text-slate-400">右后方垃圾桶</div></button>
@@ -321,8 +321,8 @@ const target = { ...state };
 let autoOrbit = false, demoRunning = false, demoTimer = 0, demoIdx = 0;
 
 const MODES = {
-  human: { gx: 0,    gy: 880, gz: 1730, j1: 0,   j2: 0,  j3: -178 },
-  work:  { gx: -220, gy: 580, gz: 1560, j1: 0,   j2: 45, j3: -35  },
+  human: { gx: 40,   gy: 815, gz: 1565, j1: 0,   j2: 0,  j3: -172 },
+  work:  { gx: -240, gy: 540, gz: 1560, j1: 0,   j2: 45, j3: -35  },
   p3c:   { gx: -540, gy: 820, gz: 1460, j1: -90, j2: 52, j3: -45  },
   sweep: { gx: 560,  gy: 760, gz: 1500, j1: 85,  j2: 38, j3: -25  },
 };
@@ -489,40 +489,73 @@ function buildScene() {
     box(W(0, ty, 1968), 1.18, 0.016, 0.018, ledCol, 0.05, 1.0, ledEm);
   }
 
-  // --- D. Z-Axis 4-Corner Tr16 Leadscrews + HGR15 Rails + Steppers ---
+  // --- D. [V7.0] EXTERNAL Z-Axis 4-Corner Tr16 + HGR15 + Orange PETG P01/P02/P03 + Limit Switches ---
+  const C_PETG = [0.92, 0.40, 0.10];
+  const C_HGH  = [0.16, 0.36, 0.25];
+  const C_RED  = [0.85, 0.18, 0.16];
   const gz = state.gz, gy = state.gy, gx = state.gx;
-  for (const [cx, cy, sgn, yr, ys] of [[-980,40,1,20,60],[-980,960,1,980,940],[980,40,-1,20,60],[980,960,-1,980,940]]) {
-    const xf = cx + sgn * 20;
-    box(W(xf + sgn*7.5, yr, 1395), 0.015, 1.15, 0.015, C_DARK, 0.7);
-    cyl(W(xf + sgn*18,  ys, 1395), 0.008, 1.15, C_SCREW, 0.8);
-    box(W(xf + sgn*18,  ys, 2033), 0.057, 0.076, 0.057, C_MOTOR, 0.35);
-    box(W(xf + sgn*28,  cy, gz),   0.016, 0.096, 0.084, C_DARK, 0.5);
+  for (const [cx, cy, sgn, yr, ys] of [[-980,40,-1,20,60],[-980,960,-1,980,940],[980,40,1,20,60],[980,960,1,980,940]]) {
+    const xf = cx + sgn * 20;      // ±1000 outer face (ZERO desk intrusion!)
+    const xs = xf + sgn * 47;      // ±1047 exact Tr16 screw center
+    box(W(xf + sgn*7.5, yr, 1400), 0.015, 1.15, 0.015, C_DARK, 0.7);               // External Z HGR15
+    box(W(xf + sgn*16,  yr, gz),   0.024, 0.061, 0.034, C_HGH, 0.45);              // HGH15CA (28mm)
+    cyl(W(xs, ys, 1412), 0.008, 1.20, C_SCREW, 0.85);                              // 1200mm Tr16x4
+    cyl(W(xs, ys, gz + 50), 0.017, 0.030, C_RACK, 0.7);                            // Tr16 cut-flange nut
+    box(W(xs, ys, 2085), 0.057, 0.098, 0.057, C_MOTOR, 0.35);                      // Emm57_V5.0 closed-loop
+    box(W(cx + sgn*41, cy, 2038), 0.122, 0.016, 0.080, C_PETG, 0.2);               // P02 Top 2.5D End-Plate
+    box(W(xf + sgn*36, cy, 811),  0.072, 0.022, 0.096, C_PETG, 0.2);               // P03 Bottom Bearing L-Plate
+    box(W(xf + sgn*18, yr, 827),  0.020, 0.010, 0.008, C_RED, 0.2, 1.0, 0.25);     // Z homing limit switch
+    box(W(xf + sgn*47, cy, gz),   0.038, 0.080, 0.080, C_PETG, 0.2);               // P01 Z Carriage wall
+    box(W(xf + sgn*86, cy, gz-48),0.040, 0.016, 0.080, C_PETG, 0.2);               // P01 bottom Y-beam shelf
   }
 
-  // --- E. Elevating Left/Right 1m Y-Axis Beams + TOP-MOUNTED 2m X-Bridge ---
-  for (const sx of [-904, 904]) {
-    box(W(sx, 500, gz), 0.04, 0.08, 1.00, C_GAN, 0.65);
-    box(W(sx, 500, gz + 47.5), 0.015, 0.015, 0.92, C_DARK, 0.75); // Top HGR15 rail
-    const sgn = sx < 0 ? 1 : -1;
-    cyl(mul4(W(sx + sgn*34, 500, gz + 15), Rx(90)), 0.008, 0.90, C_SCREW, 0.85); // SFU1610 screw
-    box(W(sx + sgn*34, 985, gz + 15), 0.057, 0.057, 0.076, C_MOTOR, 0.35);
-    // Y-carriage sitting ON TOP of Y-rail
-    box(W(sx, gy, gz + 67), 0.056, 0.024, 0.11, C_DARK, 0.5);
+  // --- E. [V7.0] EXTERNAL Y-Axis 1m 4080 Beams (X = ±1086) + Drop-Leg P04 + FK12 + P05/P06 ---
+  for (const sx of [-1086, 1086]) {
+    const sgn = sx < 0 ? -1 : 1;
+    const xsc = sx + sgn * 48;
+    box(W(sx, 500, gz), 0.04, 0.08, 1.00, C_GAN, 0.65);                            // External Y 4080
+    box(W(sx, 500, gz + 47.5), 0.015, 0.015, 0.92, C_DARK, 0.75);                  // Top Y HGR15
+    box(W(sx, gy, gz + 56), 0.034, 0.024, 0.061, C_HGH, 0.45);                     // Y HGH15CA (28mm)
+    // P04 Drop-Leg Saddle (0mm gap to DSG16H!)
+    box(W(sx + sgn*12, gy, gz + 78), 0.092, 0.020, 0.080, C_PETG, 0.2);            // P04 top plate
+    box(W(xsc, gy, gz + 44), 0.036, 0.050, 0.080, C_PETG, 0.2);                    // P04 drop-leg
+    cyl(mul4(W(xsc, 515, gz), Rx(90)), 0.008, 1.06, C_SCREW, 0.85);                // 1060mm SFU1610
+    box(W(xsc, gy, gz), 0.051, 0.039, 0.039, C_DARK, 0.5);                         // DSG16H nut block
+    cyl(mul4(W(xsc, 989, gz), Rx(90)), 0.022, 0.022, C_DARK, 0.6);                 // Steel FK12 block
+    box(W(sx + sgn*26, -9, gz),    0.092, 0.080, 0.018, C_PETG, 0.2);              // P06 Front 80mm End-Plate
+    box(W(sx + sgn*29, 1009, gz),  0.098, 0.080, 0.018, C_PETG, 0.2);              // P05 Rear FK12 End-Plate
+    box(W(xsc, 1095, gz), 0.057, 0.057, 0.098, C_MOTOR, 0.35);                     // Emm57_V5.0 Y motor
+    box(W(sx, 972, gz + 45), 0.010, 0.010, 0.020, C_RED, 0.2, 1.0, 0.25);          // Y homing limit switch
   }
 
-  // Single 2m X-Bridge (4080 Vertical) sitting ON TOP of Y-carriages!
-  const zx = gz + 119;
-  box(W(0, gy, zx), 1.86, 0.08, 0.04, C_GAN, 0.65);
-  // Front vertical face: dual HGR15 rails + golden 1.5M helical gear rack
-  box(W(0, gy - 27.5, zx + 20), 1.74, 0.015, 0.015, C_DARK, 0.75);
-  box(W(0, gy - 27.5, zx - 20), 1.74, 0.015, 0.015, C_DARK, 0.75);
-  box(W(0, gy - 27.5, zx),      1.74, 0.015, 0.015, C_RACK, 0.78);
+  // [V7.0] Single 2290mm X-Bridge (100% flush across P04!) + Front Single HGR15 + REAR 1.5M Rack!
+  const zx = gz + 128;
+  box(W(0, gy, zx), 2.29, 0.08, 0.04, C_GAN, 0.65);                                // 2290mm 4080 X-Bridge
+  box(W(0, gy - 27.5, zx + 20), 1.92, 0.015, 0.015, C_DARK, 0.75);                 // Single front upper HGR15
+  box(W(0, gy + 27.5, zx - 20), 1.92, 0.015, 0.015, C_RACK, 0.78);                 // Rear lower 1.5M rack
+  box(W(-975, gy - 24, zx + 32), 0.020, 0.010, 0.008, C_RED, 0.2, 1.0, 0.25);      // X left limit switch
+  // 2x side-by-side HGH15CA blocks spaced 110mm
+  box(W(gx - 55, gy - 36, zx + 20), 0.061, 0.034, 0.024, C_HGH, 0.45);
+  box(W(gx + 55, gy - 36, zx + 20), 0.061, 0.034, 0.024, C_HGH, 0.45);
 
-  // X-Carriage L-Plate + X Drive Motor
+  // P07 Monolithic Side-Printed Carriage + Rear-Vertical PX57-5 & 20T Brass Pinion (ZERO front overhang!)
   const zArm = zx - 58;
-  box(W(gx, gy - 46, zx - 6), 0.14, 0.094, 0.014, C_DARK, 0.5);
-  box(W(gx, gy + 12, zArm + 6), 0.14, 0.012, 0.13, C_DARK, 0.5);
-  box(W(gx + 42, gy - 95, zx), 0.057, 0.057, 0.088, C_MOTOR, 0.35);
+  box(W(gx, gy - 56, zx - 9),  0.172, 0.098, 0.016, C_PETG, 0.2);                  // P07 sleek front wall
+  box(W(gx, gy + 10, zArm + 8), 0.172, 0.016, 0.148, C_PETG, 0.2);                 // P07 bottom + rear shelf
+  cyl(W(gx, gy + 48.5, zx - 20), 0.0165, 0.018, C_RACK, 0.8);                      // 20T pinion exact mesh!
+  box(W(gx, gy + 48.5, zx - 71), 0.057, 0.058, 0.057, C_DARK, 0.5);                // PX57-5 gearbox (vertical!)
+  box(W(gx, gy + 48.5, zx - 148), 0.057, 0.098, 0.057, C_MOTOR, 0.35);             // Emm57_V5.0 tucked rear!
+
+  // [V7.0] Compact Single-Post Passive Arm Parking Cradle (P08 x1 + TPU + SafeLED!)
+  const xcr = 330, ycr = 835, zcr = 1495;
+  box(W(xcr, 980, (1990 + zcr - 20) / 2), 0.04, (1990 - (zcr - 20)) / 1000, 0.04, C_ALU, 0.72);
+  box(W(xcr, (960 + ycr - 20) / 2, zcr), 0.04, 0.04, (960 - (ycr - 20)) / 1000, C_ALU, 0.72);
+  box(W(xcr, ycr, zcr + 27.5), 0.150, 0.015, 0.148, C_PETG, 0.2);                  // P08 U-base
+  box(W(xcr, ycr - 64, zcr + 52), 0.150, 0.038, 0.020, C_PETG, 0.2);               // P08 front anti-roll lip
+  box(W(xcr, ycr + 64, zcr + 52), 0.150, 0.038, 0.020, C_PETG, 0.2);               // P08 rear lip
+  box(W(xcr, ycr, zcr + 38), 0.142, 0.006, 0.106, [0.12, 0.14, 0.16], 0.1);        // 95A TPU cushion
+  const isParked = Math.abs(gy - 815) < 25 && Math.abs(state.j3 + 172) < 15;
+  box(W(xcr, ycr - 76, zcr + 28), 0.046, 0.016, 0.010, [0.14, 0.85, 0.45], 0.1, 1.0, isParked ? 1.4 : 0.2);
 
   // --- F. Inverted V8.8 1.02m Ultra-Slim QDD Arm (Exact L1=540, L2=180!) ---
   const M_base = mul4(W(gx, gy + 12, zArm), Rx(180)); // Inverted! Local +Y now points DOWN (-Y world)!
