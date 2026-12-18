@@ -392,7 +392,7 @@ def pack_layers_to_webgl_viewer(layers: dict, out_html_paths: list):
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CODESK V8.0 — 真实 STEP CAD 实体交互式 3D 审查网页（含全部螺丝/隔离柱/沉头孔）</title>
+<title>CODESK V8.2 — 真实 STEP CAD 实体交互式 3D 审查网页（398颗304螺丝 + 39角码 + 顶灯避让停靠架）</title>
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   html, body {{ width: 100%; height: 100%; overflow: hidden; background: #11151d; color: #e8ecf2; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }}
@@ -418,8 +418,8 @@ def pack_layers_to_webgl_viewer(layers: dict, out_html_paths: list):
 <canvas id="gl"></canvas>
 
 <div class="hud top-left">
-  <div class="title"><span>CO</span>DESK V8.0 · 真实 STEP CAD 实体 3D 审查器</div>
-  <div class="sub">100% 由 build123d 真实 STEP 实体直接网格化（共 {total_tris:,} 三角面，零假方块）· 含全部 DIN 912 螺丝、4×36mm 隔离柱、FK12、沉头孔</div>
+  <div class="title"><span>CO</span>DESK V8.2 · 真实 STEP CAD 实体 3D 审查器</div>
+  <div class="sub">100% 由 build123d 真实 STEP 实体直接网格化（共 {total_tris:,} 三角面，零假方块）· 398颗 304 杯头/沉头螺丝 + 39个铝型材角码 + 后置避让顶灯停靠架</div>
   <div class="btns">
     <button class="btn active" onclick="focusCam('iso', this)">整机全景</button>
     <button class="btn" onclick="focusCam('y_rear', this)">🔍 Y端盖P05+FK12+4隔离柱</button>

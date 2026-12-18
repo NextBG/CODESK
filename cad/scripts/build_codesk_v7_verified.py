@@ -94,9 +94,8 @@ def seat_on_bed(shape):
 
 
 def teardrop(r: float, length: float):
-    c = Circle(r)
-    roof = Polygon((-r * 0.707, r * 0.707), (r * 0.707, r * 0.707), (0, r * 1.414))
-    return extrude(c + roof, amount=length).moved(Location((0, 0, -length * 0.5)))
+    """Standard clean circular bore (user prefers normal round holes, no teardrop roof)."""
+    return Cylinder(r, length, align=(Align.CENTER, Align.CENTER, Align.CENTER))
 
 
 def write_3mf(path: str, objects: list, tol: float = 0.04):
@@ -265,10 +264,10 @@ def make_p02_a():
     """
     P02_A (FR + RL x2; mirror -> P02_B for FL + RR x2):
     - 100% FLAT 16mm 2.5D END-PLATE on top of 4080 column (cx=980 -> X_loc=0).
+    - Y_loc = -40..+52 (92mm wide -> +8.4mm solid wall outside the outer M5 motor bolts at Y=+43.57! ZERO overhang!).
     - Motor/Tr16 bore at EXACT X_loc = +67.0 (X_w = 1047.0!), Y_loc = +20.0!
-    - Inner M5 motor bolts at X_loc = 67 - 23.57 = +43.43mm (> +20mm column face, 100% open underneath!).
     """
-    plate = fillet(Box(122.0, 80.0, 16.0, align=(Align.MIN, Align.CENTER, Align.MIN)).edges().filter_by(Axis.Z), radius=4.0).moved(Location((-20.0, 0, 0)))
+    plate = fillet(Box(122.0, 92.0, 16.0, align=(Align.MIN, Align.MIN, Align.MIN)).edges().filter_by(Axis.Z), radius=4.0).moved(Location((-20.0, -40.0, 0)))
     for dy in (-20.0, 20.0):
         plate = plate - (Location((0.0, dy, -1.0)) * Cylinder(4.3, 20.0, align=(Align.CENTER, Align.CENTER, Align.MIN)))
         plate = plate - (Location((0.0, dy, 8.0)) * Cylinder(7.5, 10.0, align=(Align.CENTER, Align.CENTER, Align.MIN)))
@@ -329,8 +328,8 @@ def make_p04_y_bridge_saddle():
 
 
 def make_p05_y_endplate_fk12():
-    """P05_Y_RearEndPlate_FK12_Motor (Qty 2, symmetric -> SAME .3MF L/R!)."""
-    plate = fillet(Box(98.0, 80.0, 18.0, align=(Align.MIN, Align.CENTER, Align.MIN)).edges().filter_by(Axis.Z), radius=4.0).moved(Location((-20.0, 0, 0)))
+    """P05_Y_RearEndPlate_FK12_Motor (Qty 2, symmetric -> SAME .3MF L/R! X=-20..+82 for full 5.5mm margin around 57 motor)."""
+    plate = fillet(Box(102.0, 80.0, 18.0, align=(Align.MIN, Align.CENTER, Align.MIN)).edges().filter_by(Axis.Z), radius=4.0).moved(Location((-20.0, 0, 0)))
     for dy in (-20.0, 20.0):
         plate = plate - (Location((0.0, dy, -1.0)) * Cylinder(4.3, 22.0, align=(Align.CENTER, Align.CENTER, Align.MIN)))
         plate = plate - (Location((0.0, dy, 9.0)) * Cylinder(7.5, 11.0, align=(Align.CENTER, Align.CENTER, Align.MIN)))
