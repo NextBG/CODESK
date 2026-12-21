@@ -30,7 +30,7 @@ from build123d import (
     Plane,
 )
 
-sys.path.insert(0, r"C:\Users\nextb\.gemini\antigravity\scratch\CODESK\cad\scripts")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_codesk_v7_verified as v7
 
 M = 2.0

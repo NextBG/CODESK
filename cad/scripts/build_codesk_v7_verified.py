@@ -46,7 +46,7 @@ from build123d import (
     mirror,
 )
 
-sys.path.insert(0, r"C:\Users\nextb\.gemini\antigravity\scratch\qdd-arm-cad")
+sys.path.insert(0, os.environ.get("QDD_ARM_DIR") or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "qdd-arm-cad")))
 import build_arm_cad as arm_v88
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -54,7 +54,8 @@ CAD_DIR = os.path.dirname(SCRIPT_DIR)
 REPO_DIR = os.path.dirname(CAD_DIR)
 TMF_DIR = os.path.join(CAD_DIR, "printable_3mf")
 MEDIA_DIR = os.path.join(REPO_DIR, "media")
-ART_DIR = r"C:\Users\nextb\.gemini\antigravity\brain\a24f0aca-411f-427d-adba-5ec079e2545d"
+ART_DIR = os.path.join(REPO_DIR, "generated")
+os.makedirs(ART_DIR, exist_ok=True)
 
 for d in (TMF_DIR, MEDIA_DIR):
     os.makedirs(d, exist_ok=True)
