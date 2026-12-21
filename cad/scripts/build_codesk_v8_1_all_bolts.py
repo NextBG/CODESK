@@ -49,7 +49,9 @@ from build123d import (
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_codesk_v7_verified as v7
 
-sys.path.insert(0, os.environ.get("QDD_ARM_DIR") or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "qdd-arm-cad")))
+from arm_source import arm_source
+
+sys.path.insert(0, arm_source())
 import build_arm_cad as arm_v88
 
 C_SS304    = Color(0.86, 0.88, 0.91, 1.0)  # Bright 304 Stainless Steel (SHCS & CSK)

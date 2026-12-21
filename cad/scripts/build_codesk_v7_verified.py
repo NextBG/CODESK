@@ -46,7 +46,9 @@ from build123d import (
     mirror,
 )
 
-sys.path.insert(0, os.environ.get("QDD_ARM_DIR") or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "qdd-arm-cad")))
+from arm_source import arm_source
+
+sys.path.insert(0, arm_source())
 import build_arm_cad as arm_v88
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
